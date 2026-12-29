@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>디폼 블럭 시뮬레이터</title>
+    <meta name="description" content="디폼 블럭 도안을 만들고 필요한 블럭 개수를 세어 보세요." />
+    <link rel="icon" href="../icon.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f5f7;
+        --panel: #ffffff;
+        --text: #1d2430;
+        --muted: #5d6675;
+        --line: #d5dae2;
+        --accent: #1f5fd0;
+        --on-accent: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14171c;
+          --panel: #1e2229;
+          --text: #e9ecf1;
+          --muted: #a0a9b8;
+          --line: #363c47;
+          --accent: #8ab4ff;
+          --on-accent: #10203c;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        height: 100dvh;
+        display: grid;
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.45 system-ui,
+          "Apple SD Gothic Neo",
+          "Malgun Gothic",
+          sans-serif;
+      }
+      header {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        padding: 8px 16px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        font-size: 17px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 14px;
+        margin: 0 0 8px;
+      }
+      .group {
+        display: flex;
+        gap: 4px;
+      }
+      .push {
+        margin-left: auto;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        min-height: 38px;
+        padding: 0 12px;
+        white-space: nowrap;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      button[aria-pressed="true"],
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      main {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      canvas.hand {
+        cursor: grab;
+      }
+      .zoom {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+      }
+      .zoom button {
+        background: var(--panel);
+      }
+      aside {
+        overflow-y: auto;
+        background: var(--panel);
+        border-left: 1px solid var(--line);
+      }
+      section {
+        padding: 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      #palette {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 6px;
+      }
+      #palette button {
+        min-height: 0;
+        padding: 0;
+        aspect-ratio: 1;
+        border-color: rgb(128 128 128 / 0.6);
+      }
+      #palette button[aria-pressed="true"] {
+        box-shadow:
+          0 0 0 2px var(--panel),
+          0 0 0 4px var(--accent);
+      }
+      #colorName {
+        margin: 10px 0 0;
+        color: var(--muted);
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      label {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      input[type="number"] {
+        display: block;
+        width: 100%;
+        min-height: 38px;
+        margin-top: 4px;
+        padding: 0 8px;
+        font: inherit;
+        font-size: 16px;
+        color: var(--text);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      #counts {
+        list-style: none;
+        margin: 10px 0 0;
+        padding: 0;
+      }
+      #counts li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 0;
+      }
+      #counts i {
+        width: 18px;
+        height: 18px;
+        border: 1px solid rgb(128 128 128 / 0.6);
+        border-radius: 4px;
+      }
+      #counts b,
+      .row b {
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+      }
+      .hint {
+        margin: 8px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      #toast {
+        position: absolute;
+        left: 50%;
+        top: 12px;
+        width: max-content;
+        max-width: calc(100% - 24px);
+        translate: -50%;
+        padding: 8px 14px;
+        border-radius: 8px;
+        background: #1d2430;
+        color: #fff;
+        pointer-events: none;
+      }
+      #toast:empty {
+        display: none;
+      }
+      @media (max-width: 760px) {
+        body {
+          grid-template: auto minmax(0, 1fr) 38dvh / minmax(0, 1fr);
+        }
+        header {
+          padding: 8px;
+          gap: 6px;
+        }
+        h1 {
+          width: 100%;
+        }
+        button {
+          padding: 0 10px;
+        }
+        .push {
+          margin-left: 0;
+        }
+        #photo span {
+          display: none;
+        }
+        aside {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+        section {
+          padding: 12px;
+        }
+        #palette {
+          grid-template-columns: repeat(12, 1fr);
+          gap: 5px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>디폼 블럭 시뮬레이터</h1>
+      <div class="group" role="group" aria-label="도구">
+        <button data-tool="pen" title="펜 (B)">펜</button>
+        <button data-tool="erase" title="지우개 (E)">지우개</button>
+        <button data-tool="fill" title="채우기 (G)">채우기</button>
+        <button data-tool="pick" title="스포이드 (I)">스포이드</button>
+        <button data-tool="hand" title="이동 (H)">이동</button>
+      </div>
+      <div class="group">
+        <button id="undo" title="실행 취소 (Ctrl+Z)">취소</button>
+        <button id="redo" title="다시 실행 (Ctrl+Shift+Z)">다시</button>
+        <button id="clear">비우기</button>
+      </div>
+      <div class="group push">
+        <button id="photo" aria-label="사진으로 도안 만들기">
+          사진<span>으로 도안 만들기</span>
+        </button>
+        <button id="export" class="primary">PNG 저장</button>
+        <input id="file" type="file" accept="image/*" hidden />
+      </div>
+    </header>
+
+    <main>
+      <canvas id="board" aria-label="블럭 판. 눌러서 블럭을 끼웁니다."></canvas>
+      <div id="toast" role="status"></div>
+      <div class="group zoom">
+        <button id="zoomOut" aria-label="축소">−</button>
+        <button id="zoomFit">맞춤</button>
+        <button id="zoomIn" aria-label="확대">+</button>
+      </div>
+    </main>
+
+    <aside>
+      <section>
+        <h2>색</h2>
+        <div id="palette"></div>
+        <p id="colorName"></p>
+      </section>
+      <section>
+        <h2>필요한 블럭</h2>
+        <div class="row"><span>전체</span><b id="total"></b></div>
+        <div class="row"><span>완성 크기</span><b id="size"></b></div>
+        <ul id="counts"></ul>
+      </section>
+      <section>
+        <h2>판 설정</h2>
+        <div class="fields">
+          <label>가로 (칸)<input id="cols" type="number" min="5" max="100" /></label>
+          <label>세로 (칸)<input id="rows" type="number" min="5" max="100" /></label>
+          <label>블럭 (mm)<input id="mm" type="number" min="1" max="100" step="0.1" /></label>
+        </div>
+        <p class="hint">
+          블럭 크기는 제품마다 달라요. 10개를 이어 길이를 잰 뒤 10으로 나눠 넣으면 정확해요.
+        </p>
+      </section>
+    </aside>
+
+    <script>
+      "use strict"
+      const PALETTE = [
+        ["흰색", "#ffffff"],
+        ["연회색", "#c3c8ce"],
+        ["회색", "#80868f"],
+        ["진회색", "#484d55"],
+        ["검정", "#1b1c1f"],
+        ["빨강", "#d9262e"],
+        ["진빨강", "#8e1b26"],
+        ["주황", "#f47b20"],
+        ["노랑", "#fdd116"],
+        ["연노랑", "#fff2a0"],
+        ["연두", "#9acb3c"],
+        ["초록", "#259b48"],
+        ["진초록", "#14583a"],
+        ["민트", "#8bd9c4"],
+        ["청록", "#16959b"],
+        ["하늘", "#84c8ee"],
+        ["파랑", "#2468c9"],
+        ["남색", "#1e2f68"],
+        ["연보라", "#c0a5e0"],
+        ["보라", "#74419e"],
+        ["분홍", "#f7a8c4"],
+        ["진분홍", "#e0438a"],
+        ["살구", "#f8cba6"],
+        ["갈색", "#80502f"],
+      ]
+      const EMPTY = -1
+      const KEY = "deform-block-v1"
+      const $ = (id) => document.getElementById(id)
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+
+      let doc = { w: 29, h: 29, cells: new Array(29 * 29).fill(EMPTY) }
+      let color = 5
+      let tool = "pen"
+      let mm = 10
+      let undoStack = []
+      let redoStack = []
+
+      // ---------- 저장 ----------
+      function load() {
+        try {
+          const s = JSON.parse(localStorage.getItem(KEY))
+          const okSize = (n) => Number.isInteger(n) && n >= 5 && n <= 100
+          if (!s || !okSize(s.w) || !okSize(s.h) || s.cells?.length !== s.w * s.h) return
+          const okCell = (c) => Number.isInteger(c) && c >= EMPTY && c < PALETTE.length
+          if (!s.cells.every(okCell)) return
+          doc = { w: s.w, h: s.h, cells: s.cells }
+          if (s.mm >= 1 && s.mm <= 100) mm = s.mm
+          if (PALETTE[s.color]) color = s.color
+        } catch {
+          /* 저장본이 없거나 깨졌으면 새 판으로 시작 */
+        }
+      }
+      let saveWarned = false
+      function save() {
+        try {
+          localStorage.setItem(KEY, JSON.stringify({ ...doc, mm, color }))
+        } catch {
+          if (!saveWarned) toast("이 브라우저에서는 자동 저장이 안 돼요. PNG로 저장해 두세요.")
+          saveWarned = true
+        }
+      }
+
+      // ---------- 편집 ----------
+      const copy = (d) => ({ w: d.w, h: d.h, cells: d.cells.slice() })
+      function commit(before) {
+        undoStack.push(before)
+        if (undoStack.length > 100) undoStack.shift()
+        redoStack = []
+        refresh()
+      }
+      function travel(from, to) {
+        if (!from.length || stroke) return
+        to.push(doc)
+        const { w, h } = doc
+        doc = from.pop()
+        if (doc.w !== w || doc.h !== h) fit()
+        refresh()
+      }
+      const undo = () => travel(undoStack, redoStack)
+      const redo = () => travel(redoStack, undoStack)
+
+      function setCell(x, y, c) {
+        if (x < 0 || y < 0 || x >= doc.w || y >= doc.h) return
+        doc.cells[y * doc.w + x] = c
+      }
+      function line(a, b, c) {
+        const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y), 1)
+        for (let i = 0; i <= n; i++) {
+          setCell(
+            Math.round(a.x + ((b.x - a.x) * i) / n),
+            Math.round(a.y + ((b.y - a.y) * i) / n),
+            c,
+          )
+        }
+      }
+      function floodFill(x, y, c) {
+        const { w, h, cells } = doc
+        const from = cells[y * w + x]
+        if (from === c) return
+        const before = copy(doc)
+        const stack = [[x, y]]
+        while (stack.length) {
+          const [px, py] = stack.pop()
+          if (px < 0 || py < 0 || px >= w || py >= h || cells[py * w + px] !== from) continue
+          cells[py * w + px] = c
+          stack.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1])
+        }
+        commit(before)
+      }
+      function resizeBoard(w, h) {
+        if (w === doc.w && h === doc.h) return
+        const before = doc
+        const next = { w, h, cells: new Array(w * h).fill(EMPTY) }
+        const dx = Math.floor((w - before.w) / 2)
+        const dy = Math.floor((h - before.h) / 2)
+        let lost = 0
+        before.cells.forEach((c, i) => {
+          if (c === EMPTY) return
+          const x = (i % before.w) + dx
+          const y = Math.floor(i / before.w) + dy
+          if (x < 0 || y < 0 || x >= w || y >= h) lost++
+          else next.cells[y * w + x] = c
+        })
+        doc = next
+        fit()
+        commit(before)
+        if (lost) toast(`판 밖으로 나간 블럭 ${lost}개가 빠졌어요. 취소를 누르면 돌아와요.`)
+      }
+
+      // ---------- 블럭 그리기 ----------
+      // 마주 보는 두 변은 돌기, 나머지 두 변은 홈. 이웃 블럭은 90도 돌려 끼운다.
+      function blockPath(horizontalTabs) {
+        const p = new Path2D()
+        const corners = [
+          [0, 0, 1, 0],
+          [1, 0, 0, 1],
+          [1, 1, -1, 0],
+          [0, 1, 0, -1],
+        ]
+        p.moveTo(0, 0)
+        corners.forEach(([x, y, dx, dy], side) => {
+          const out = (side % 2 === 1) === horizontalTabs ? 1 : -1
+          const at = (t, d) => p.lineTo(x + dx * t + dy * d * out, y + dy * t - dx * d * out)
+          at(0.37, 0)
+          at(0.31, 0.2)
+          at(0.69, 0.2)
+          at(0.63, 0)
+          at(1, 0)
+        })
+        p.closePath()
+        return p
+      }
+      const PATHS = [blockPath(true), blockPath(false)]
+      const luma = (hex) => {
+        const n = parseInt(hex.slice(1), 16)
+        return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255
+      }
+      const EDGES = PALETTE.map(([, hex]) =>
+        luma(hex) < 0.25 ? "rgb(255 255 255 / .32)" : "rgb(0 0 0 / .32)",
+      )
+
+      function paintBoard(ctx, ox, oy, s, x0, y0, x1, y1) {
+        const { w, h, cells } = doc
+        ctx.fillStyle = "#dde2e9"
+        ctx.fillRect(ox, oy, w * s, h * s)
+        for (const major of [false, true]) {
+          ctx.beginPath()
+          for (let x = 0; x <= w; x++) {
+            if ((x % 10 === 0) !== major) continue
+            ctx.moveTo(ox + x * s, oy)
+            ctx.lineTo(ox + x * s, oy + h * s)
+          }
+          for (let y = 0; y <= h; y++) {
+            if ((y % 10 === 0) !== major) continue
+            ctx.moveTo(ox, oy + y * s)
+            ctx.lineTo(ox + w * s, oy + y * s)
+          }
+          ctx.strokeStyle = major ? "#8f9aaa" : "#c3cad4"
+          ctx.lineWidth = 1
+          ctx.stroke()
+        }
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) {
+            const c = cells[y * w + x]
+            if (c === EMPTY) continue
+            ctx.fillStyle = PALETTE[c][1]
+            if (s < 7) {
+              ctx.fillRect(ox + x * s, oy + y * s, s + 0.4, s + 0.4)
+              continue
+            }
+            const path = PATHS[(x + y) % 2]
+            ctx.save()
+            ctx.translate(ox + x * s, oy + y * s)
+            ctx.scale(s, s)
+            ctx.fill(path)
+            ctx.strokeStyle = EDGES[c]
+            ctx.lineWidth = Math.max(0.045, 0.7 / s)
+            ctx.stroke(path)
+            ctx.restore()
+          }
+        }
+      }
+
+      // ---------- 화면 ----------
+      const canvas = $("board")
+      const ctx = canvas.getContext("2d")
+      const view = { s: 20, x: 0, y: 0 }
+      let fitted = true
+      let queued = false
+      function draw() {
+        if (queued) return
+        queued = true
+        requestAnimationFrame(() => {
+          queued = false
+          const W = canvas.clientWidth
+          const H = canvas.clientHeight
+          const r = devicePixelRatio || 1
+          const pw = Math.round(W * r)
+          const ph = Math.round(H * r)
+          if (canvas.width !== pw || canvas.height !== ph) {
+            canvas.width = pw
+            canvas.height = ph
+          }
+          ctx.setTransform(r, 0, 0, r, 0, 0)
+          ctx.clearRect(0, 0, W, H)
+          const { s, x, y } = view
+          const lo = (o) => Math.max(0, Math.floor(-o / s) - 1)
+          const hi = (o, len, n) => Math.min(n, Math.ceil((len - o) / s) + 1)
+          paintBoard(ctx, x, y, s, lo(x), lo(y), hi(x, W, doc.w), hi(y, H, doc.h))
+        })
+      }
+      function fit() {
+        const W = canvas.clientWidth
+        const H = canvas.clientHeight
+        view.s = clamp(Math.min((W - 24) / doc.w, (H - 24) / doc.h), 1, 60)
+        view.x = (W - doc.w * view.s) / 2
+        view.y = (H - doc.h * view.s) / 2
+        fitted = true
+        draw()
+      }
+      function keepVisible() {
+        const m = 40
+        view.x = clamp(view.x, m - doc.w * view.s, canvas.clientWidth - m)
+        view.y = clamp(view.y, m - doc.h * view.s, canvas.clientHeight - m)
+      }
+      function zoomAt(px, py, factor) {
+        const s = clamp(view.s * factor, 1, 80)
+        view.x = px - ((px - view.x) * s) / view.s
+        view.y = py - ((py - view.y) * s) / view.s
+        view.s = s
+        fitted = false
+        keepVisible()
+        draw()
+      }
+
+      function usage() {
+        const n = new Array(PALETTE.length).fill(0)
+        for (const c of doc.cells) if (c !== EMPTY) n[c]++
+        return n
+          .map((count, c) => ({ c, count }))
+          .filter((u) => u.count)
+          .sort((a, b) => b.count - a.count)
+      }
+      function finishedSize() {
+        let x0 = Infinity
+        let y0 = Infinity
+        let x1 = -1
+        let y1 = -1
+        doc.cells.forEach((c, i) => {
+          if (c === EMPTY) return
+          const x = i % doc.w
+          const y = Math.floor(i / doc.w)
+          x0 = Math.min(x0, x)
+          x1 = Math.max(x1, x)
+          y0 = Math.min(y0, y)
+          y1 = Math.max(y1, y)
+        })
+        if (x1 < 0) return "–"
+        const cm = (n) => ((n * mm) / 10).toFixed(1)
+        return `${cm(x1 - x0 + 1)} × ${cm(y1 - y0 + 1)} cm`
+      }
+      function renderCounts() {
+        const used = usage()
+        const total = used.reduce((a, u) => a + u.count, 0)
+        $("total").textContent = `${total.toLocaleString()}개`
+        $("size").textContent = finishedSize()
+        $("counts").replaceChildren(
+          ...used.map(({ c, count }) => {
+            const li = document.createElement("li")
+            const chip = document.createElement("i")
+            const n = document.createElement("b")
+            chip.style.background = PALETTE[c][1]
+            n.textContent = `${count.toLocaleString()}개`
+            li.append(chip, PALETTE[c][0], n)
+            return li
+          }),
+        )
+        $("clear").disabled = $("export").disabled = !total
+      }
+      function refresh() {
+        renderCounts()
+        $("undo").disabled = !undoStack.length
+        $("redo").disabled = !redoStack.length
+        $("cols").value = doc.w
+        $("rows").value = doc.h
+        $("mm").value = mm
+        save()
+        draw()
+      }
+      function setTool(t) {
+        tool = t
+        for (const b of document.querySelectorAll("[data-tool]"))
+          b.setAttribute("aria-pressed", b.dataset.tool === t)
+        canvas.classList.toggle("hand", t === "hand")
+      }
+      function setColor(c) {
+        color = c
+        ;[...$("palette").children].forEach((b, i) => b.setAttribute("aria-pressed", i === c))
+        $("colorName").textContent = PALETTE[c][0]
+        save()
+      }
+      let toastTimer
+      function toast(msg) {
+        $("toast").textContent = msg
+        clearTimeout(toastTimer)
+        toastTimer = setTimeout(() => ($("toast").textContent = ""), 4000)
+      }
+
+      // ---------- 포인터 입력 ----------
+      const pointers = new Map()
+      let stroke = null // { before, last, c }
+      let panning = false
+      const pos = (e) => {
+        const r = canvas.getBoundingClientRect()
+        return { x: e.clientX - r.left, y: e.clientY - r.top }
+      }
+      const cellAt = (p) => ({
+        x: Math.floor((p.x - view.x) / view.s),
+        y: Math.floor((p.y - view.y) / view.s),
+      })
+      const pinchInfo = () => {
+        const [a, b] = [...pointers.values()]
+        return {
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+          d: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        }
+      }
+      function endStroke() {
+        if (!stroke) return
+        const { before } = stroke
+        stroke = null
+        if (before.cells.some((c, i) => c !== doc.cells[i])) commit(before)
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button > 1 || pointers.size >= 2) return
+        e.preventDefault()
+        document.activeElement?.blur()
+        canvas.setPointerCapture(e.pointerId)
+        const p = pos(e)
+        pointers.set(e.pointerId, p)
+        if (pointers.size === 2) {
+          // 두 손가락 확대가 시작되면 첫 손가락이 찍은 블럭은 되돌린다
+          if (stroke) {
+            doc = stroke.before
+            stroke = null
+            renderCounts()
+            draw()
+          }
+          panning = true
+          return
+        }
+        panning = tool === "hand" || e.button === 1
+        if (panning) return
+        const { x, y } = cellAt(p)
+        const inside = x >= 0 && y >= 0 && x < doc.w && y < doc.h
+        if (tool === "pen" || tool === "erase") {
+          stroke = { before: copy(doc), last: { x, y }, c: tool === "pen" ? color : EMPTY }
+          setCell(x, y, stroke.c)
+          renderCounts()
+          draw()
+        } else if (inside && tool === "fill") {
+          floodFill(x, y, color)
+        } else if (inside && tool === "pick") {
+          const c = doc.cells[y * doc.w + x]
+          if (c === EMPTY) return toast("빈칸이에요. 블럭이 있는 칸을 눌러 주세요.")
+          setColor(c)
+          setTool("pen")
+        }
+      })
+      canvas.addEventListener("pointermove", (e) => {
+        if (!pointers.has(e.pointerId)) return
+        const p = pos(e)
+        if (pointers.size === 2) {
+          const a = pinchInfo()
+          pointers.set(e.pointerId, p)
+          const b = pinchInfo()
+          view.x += b.x - a.x
+          view.y += b.y - a.y
+          zoomAt(b.x, b.y, b.d / a.d)
+          return
+        }
+        const prev = pointers.get(e.pointerId)
+        pointers.set(e.pointerId, p)
+        if (panning) {
+          view.x += p.x - prev.x
+          view.y += p.y - prev.y
+          fitted = false
+          keepVisible()
+          draw()
+        } else if (stroke) {
+          const cell = cellAt(p)
+          if (cell.x === stroke.last.x && cell.y === stroke.last.y) return
+          line(stroke.last, cell, stroke.c)
+          stroke.last = cell
+          renderCounts()
+          draw()
+        }
+      })
+      function release(e) {
+        if (!pointers.delete(e.pointerId)) return
+        endStroke()
+      }
+      canvas.addEventListener("pointerup", release)
+      canvas.addEventListener("pointercancel", release)
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault()
+          const p = pos(e)
+          const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+          zoomAt(p.x, p.y, Math.exp(-clamp(dy, -200, 200) * 0.0015))
+        },
+        { passive: false },
+      )
+
+      // ---------- 사진 → 도안 ----------
+      function oklab(r, g, b) {
+        const f = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        r = f(r)
+        g = f(g)
+        b = f(b)
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        return [
+          0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+          1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+          0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+        ]
+      }
+      const LABS = PALETTE.map(([, hex]) => {
+        const n = parseInt(hex.slice(1), 16)
+        return oklab(n >> 16, (n >> 8) & 255, n & 255)
+      })
+      function nearest(r, g, b) {
+        const p = oklab(r, g, b)
+        let best = 0
+        let bestD = Infinity
+        LABS.forEach((q, i) => {
+          // 색조 차이를 더 크게 봐서 회색이 연보라나 살구색으로 튀지 않게 한다
+          const d = (p[0] - q[0]) ** 2 + 4 * ((p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2)
+          if (d < bestD) [best, bestD] = [i, d]
+        })
+        return best
+      }
+      async function importPhoto(file) {
+        const url = URL.createObjectURL(file)
+        try {
+          const img = new Image()
+          img.src = url
+          await img.decode()
+          const k = 8 // 칸마다 8×8 픽셀을 평균낸다
+          const { w, h } = doc
+          const c = document.createElement("canvas")
+          c.width = w * k
+          c.height = h * k
+          const g = c.getContext("2d", { willReadFrequently: true })
+          g.imageSmoothingQuality = "high"
+          const iw = img.naturalWidth || 300
+          const ih = img.naturalHeight || 300
+          const r = Math.min(c.width / iw, c.height / ih)
+          g.drawImage(img, (c.width - iw * r) / 2, (c.height - ih * r) / 2, iw * r, ih * r)
+          const px = g.getImageData(0, 0, c.width, c.height).data
+          const cells = []
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              let R = 0
+              let G = 0
+              let B = 0
+              let A = 0
+              for (let j = 0; j < k; j++) {
+                for (let i = 0; i < k; i++) {
+                  const o = ((y * k + j) * c.width + x * k + i) * 4
+                  const a = px[o + 3]
+                  R += px[o] * a
+                  G += px[o + 1] * a
+                  B += px[o + 2] * a
+                  A += a
+                }
+              }
+              cells.push(A < (255 * k * k) / 2 ? EMPTY : nearest(R / A, G / A, B / A))
+            }
+          }
+          const before = doc
+          doc = { w, h, cells }
+          commit(before)
+          toast("도안으로 바꿨어요. 취소를 누르면 이전 판으로 돌아가요.")
+        } catch {
+          toast("이 파일은 열 수 없어요. JPG나 PNG 사진으로 다시 해 보세요.")
+        } finally {
+          URL.revokeObjectURL(url)
+        }
+      }
+
+      // ---------- PNG 저장 ----------
+      function exportPng() {
+        const s = 24
+        const pad = 24
+        const used = usage()
+        const total = used.reduce((a, u) => a + u.count, 0)
+        const W = Math.max(doc.w * s, 360)
+        const colW = 170
+        const perRow = Math.floor(W / colW)
+        const legendTop = pad + doc.h * s + 24
+        const c = document.createElement("canvas")
+        c.width = W + pad * 2
+        c.height = legendTop + 36 + Math.ceil(used.length / perRow) * 32 + pad
+        const g = c.getContext("2d")
+        g.fillStyle = "#fff"
+        g.fillRect(0, 0, c.width, c.height)
+        paintBoard(g, pad + (W - doc.w * s) / 2, pad, s, 0, 0, doc.w, doc.h)
+        g.textBaseline = "middle"
+        g.fillStyle = "#1d2430"
+        g.font = "bold 17px system-ui, sans-serif"
+        g.fillText(`전체 ${total.toLocaleString()}개 · ${finishedSize()}`, pad, legendTop + 10)
+        g.font = "15px system-ui, sans-serif"
+        used.forEach(({ c: i, count }, n) => {
+          const x = pad + (n % perRow) * colW
+          const y = legendTop + 36 + Math.floor(n / perRow) * 32
+          g.fillStyle = PALETTE[i][1]
+          g.fillRect(x, y, 20, 20)
+          g.strokeStyle = "#8f9aaa"
+          g.strokeRect(x + 0.5, y + 0.5, 19, 19)
+          g.fillStyle = "#1d2430"
+          g.fillText(`${PALETTE[i][0]} ${count.toLocaleString()}개`, x + 28, y + 11)
+        })
+        c.toBlob((blob) => {
+          if (!blob) return toast("PNG를 만들지 못했어요. 판 크기를 줄여서 다시 해 보세요.")
+          const a = document.createElement("a")
+          a.href = URL.createObjectURL(blob)
+          a.download = "deform-block.png"
+          a.click()
+          setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+        }, "image/png")
+      }
+
+      // ---------- 연결 ----------
+      PALETTE.forEach(([name, hex], i) => {
+        const b = document.createElement("button")
+        b.style.background = hex
+        b.title = name
+        b.setAttribute("aria-label", name)
+        b.onclick = () => {
+          setColor(i)
+          if (tool !== "fill") setTool("pen")
+        }
+        $("palette").append(b)
+      })
+      for (const b of document.querySelectorAll("[data-tool]"))
+        b.onclick = () => setTool(b.dataset.tool)
+      $("undo").onclick = undo
+      $("redo").onclick = redo
+      $("clear").onclick = () => {
+        const before = doc
+        doc = { w: doc.w, h: doc.h, cells: new Array(doc.w * doc.h).fill(EMPTY) }
+        commit(before)
+        toast("판을 비웠어요. 취소를 누르면 돌아와요.")
+      }
+      $("photo").onclick = () => $("file").click()
+      $("file").onchange = (e) => {
+        const f = e.target.files[0]
+        e.target.value = ""
+        if (f) importPhoto(f)
+      }
+      $("export").onclick = exportPng
+      const zoomCenter = (f) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, f)
+      $("zoomIn").onclick = () => zoomCenter(1.3)
+      $("zoomOut").onclick = () => zoomCenter(1 / 1.3)
+      $("zoomFit").onclick = fit
+      const readSize = (id, old) => {
+        const v = Math.round(Number($(id).value))
+        return v ? clamp(v, 5, 100) : old
+      }
+      $("cols").onchange = $("rows").onchange = () => {
+        resizeBoard(readSize("cols", doc.w), readSize("rows", doc.h))
+        refresh()
+      }
+      $("mm").onchange = () => {
+        const v = Number($("mm").value)
+        if (v) mm = clamp(v, 1, 100)
+        refresh()
+      }
+      addEventListener("keydown", (e) => {
+        if (e.target.matches("input")) return
+        if (e.ctrlKey || e.metaKey) {
+          if (e.code === "KeyZ") e.shiftKey ? redo() : undo()
+          else if (e.code === "KeyY") redo()
+          else return
+          e.preventDefault()
+          return
+        }
+        const t = { KeyB: "pen", KeyE: "erase", KeyG: "fill", KeyI: "pick", KeyH: "hand" }[e.code]
+        if (t && !e.altKey) setTool(t)
+      })
+      new ResizeObserver(() => (fitted ? fit() : draw())).observe(canvas)
+
+      load()
+      setTool("pen")
+      setColor(color)
+      refresh()
+    </script>
+  </body>
+</html>
